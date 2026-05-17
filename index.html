@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Boga Bible - Ultimate Mobile Edition</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.1/RIDIBatang.css">
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-gradient: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            --primary: #4facfe; --accent: #ff7e5f; --hymn-green: #27ae60;
+            --bible-font: 'RIDIBatang', serif; --ui-font: 'Pretendard', sans-serif;
+            --highlight-color: #fff9c4;
+        }
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; font-family: var(--ui-font); background: #f0f2f5; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        header#global-menu-bar { height: calc(60px + env(safe-area-inset-top)); background: #1e3c72; color: white; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; gap: 10px; z-index: 5000; flex-shrink: 0; }
+        .top-nav-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+        .top-nav-btn.active { background: var(--accent); }
+
+        #app-container { flex: 1; display: flex; background: rgba(255,255,255,0.98); margin: 10px; border-radius: 20px; overflow: hidden; }
+        aside#nav-sidebar { width: 25%; background: var(--sidebar-gradient); display: flex; flex-direction: column; color: white; flex-shrink: 0; }
+        .book-list-scroll { height: 50%; overflow-y: auto; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .chapter-grid-scroll { height: 50%; overflow-y: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 10px; background: rgba(0,0,0,0.2); align-content: start; }
+
+        main#reading-area { flex: 2; display: flex; flex-direction: column; background: white; border-right: 1px solid #eee; border-left: 1px solid #eee; position: relative; overflow: hidden; }
+        .bible-viewer { flex: 1; overflow-y: auto; padding: 25px 8%; scroll-behavior: smooth; }
+        .v-line { display: flex; margin-bottom: 8px; font-size: 1.35rem; line-height: 1.55; font-family: var(--bible-font); color: #2c3e50; border-radius: 5px; padding: 2px 5px; cursor: pointer; }
+        .v-line.reading-now { background-color: var(--highlight-color); }
+        .v-num { min-width: 40px; color: var(--primary); font-weight: 800; font-size: 0.95rem; margin-top: 4px; }
+
+        #tts-controller { 
+            height: 110px; background: #fff; border-top: 1px solid #eee; 
+            display: flex; align-items: center; justify-content: space-around; padding: 0 20px; 
+            padding-bottom: calc(30px + env(safe-area-inset-bottom)); 
+            flex-shrink: 0; box-shadow: 0 -5px 15px rgba(0,0,0,0.05); 
+        }
+        .player-btn { border: none; background: var(--primary); color: white; padding: 12px 22px; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        .play-main-btn { background: var(--hymn-green); width: 65px; height: 65px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+
+        aside#right-dash { width: 25%; background: #f9f9f9; display: flex; flex-direction: column; flex-shrink: 0; }
+        iframe { width: 100%; height: 100%; border: none; }
+
+        body.mode-bible #nav-sidebar, body.mode-bible #right-dash { display: none; }
+        body.mode-bible #app-container { margin: 0; border-radius: 0; }
+        body.mode-hymn #nav-sidebar, body.mode-hymn #reading-area { display: none; }
+        body.mode-hymn #right-dash { width: 100% !important; }
+
+        .book-btn { padding: 12px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+        .book-btn.active { background: white; color: #1e3c72; font-weight: 800; }
+        .chap-box { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.1); border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body class="mode-home">
+
+<header id="global-menu-bar">
+    <button class="top-nav-btn active" id="btn-home" onclick="setAppMode('home')">홈버튼</button>
+    <button class="top-nav-btn" id="btn-bible" onclick="setAppMode('bible')">폰 성경읽기</button>
+    <button class="top-nav-btn" id="btn-hymn" onclick="setAppMode('hymn')">폰 찬송가</button>
+</header>
+
+<div id="app-container">
+    <aside id="nav-sidebar"><div class="nav-header">BOGA BIBLE</div><div class="book-list-scroll" id="book-list"></div><div class="chapter-grid-scroll" id="chapter-grid"></div></aside>
+    <main id="reading-area">
+        <header style="height:60px; border-bottom:1px solid #eee; display:flex; align-items:center; padding:0 25px;"><div id="current-loc" style="font-weight:bold; color:#1e3c72; font-size: 1.1rem;">말씀 로딩 중...</div></header>
+        <div class="bible-viewer" id="viewer"><div id="render-target"></div></div>
+        <div id="tts-controller">
+            <button class="player-btn" onclick="moveChapter(-1)">이전장</button>
+            <button class="player-btn play-main-btn" onclick="toggleTTS()" id="tts-btn"><i class="fa-solid fa-play"></i></button>
+            <button class="player-btn" onclick="autoCheckAndMove(1)">다음장</button>
+        </div>
+    </main>
+    <aside id="right-dash"><iframe src="https://m.blog.naver.com/csred7/80167470566"></iframe></aside>
+</div>
+
+<script>
+    const BIBLE_JSON = './pb.json';
+    let bibleData = null, bIdx = 0, cIdx = 0, isReading = false;
+    let currentVerseIdx = 0; // [기억 기능] 현재 읽고 있는 절의 인덱스를 저장하는 변수
+    const synth = window.speechSynthesis;
+
+    const orderArray = ["창","출","레","민","신","수","삿","룻","삼상","삼하","왕상","왕하","대상","대하","스","느","에","욥","시","잠","전","아","사","렘","애","겔","단","호","욜","암","옵","요나","미","나","합","습","학","슥","말","마","막","눅","요","행","롬","고전","고후","갈","엡","빌","골","살전","살후","딤전","딤후","딛","몬","히","야","벧전","벧후","요일","요이","요삼","유","계"];
+    const nameMap = {"창":"창세기","출":"출애굽기","레위기":"레위기","민":"민수기","신":"신명기","수":"여호수아","삿":"사사기","룻":"룻기","삼상":"사무엘상","삼하":"사무엘하","왕상":"열왕기상","왕하":"열왕기하","대상":"역대하","대하":"역대하","스":"에스라","느":"느헤미야","에":"에스더","욥":"욥기","시":"시편","잠":"잠언","전":"전도서","아":"아가","사":"이사야","렘":"예레미야","애":"예레미야애가","겔":"에스겔","단":"단니엘","호":"호세아","욜":"요엘","암":"아모스","옵":"오바댜","요나":"요나","미":"미가","나":"나훔","합":"하박국","습":"스바냐","학":"학개","슥":"스가랴","말":"말라기","마":"마태복음","막":"마가복음","눅":"누가복음","요":"요한복음","행":"사도행전","롬":"로마서","고전":"고린도전서","고후":"고린도후서","갈":"갈라디아서","엡":"에베소서","빌":"빌립보서","골":"골로새서","살전":"데살로니가전서","살후":"데살로니가후서","딤전":"디모데전서","딤후":"디모데후서","딛":"디도서","몬":"빌레몬서","히":"히브리서","야":"야고보서","벧전":"베드로전서","벧후":"베드로후서","요일":"요한일서","요이":"요한이서","요삼":"요한삼서","유":"유다서","계":"요한계시록"};
+
+    async function init() {
+        try {
+            const res = await fetch(BIBLE_JSON);
+            const rawData = await res.json();
+            bibleData = orderArray.map(short => {
+                const book = rawData.find(b => b.book_name === short);
+                return book ? {...book, full: nameMap[short]} : null;
+            }).filter(b => b);
+            renderBooks(); loadBook(0);
+        } catch (e) { document.getElementById('current-loc').innerText = "데이터 로드 실패"; }
+    }
+
+    // [스마트폰/카톡 차단 해제] 빈 음성을 실행하여 모바일 오디오 컨텍스트 락을 해제
+    function forceUnlock() {
+        const unlock = new SpeechSynthesisUtterance(" ");
+        synth.speak(unlock);
+        setTimeout(() => { if(!isReading) synth.cancel(); }, 100);
+        document.removeEventListener('click', forceUnlock);
+        document.removeEventListener('touchstart', forceUnlock);
+    }
+    document.addEventListener('click', forceUnlock);
+    document.addEventListener('touchstart', forceUnlock);
+
+    function setAppMode(mode) {
+        document.body.className = 'mode-' + mode;
+        document.querySelectorAll('.top-nav-btn').forEach(btn => btn.classList.remove('active'));
+        const target = document.getElementById('btn-' + mode);
+        if(target) target.classList.add('active');
+        document.getElementById('viewer').scrollTop = 0;
+    }
+
+    function renderBooks() {
+        const list = document.getElementById('book-list');
+        list.innerHTML = '';
+        bibleData.forEach((b, i) => {
+            const div = document.createElement('div'); div.className = 'book-btn'; div.innerText = b.full;
+            div.onclick = () => loadBook(i); list.appendChild(div);
+        });
+    }
+
+    function loadBook(i) {
+        bIdx = i; document.querySelectorAll('.book-btn').forEach((btn, idx) => btn.classList.toggle('active', idx === i));
+        const grid = document.getElementById('chapter-grid'); grid.innerHTML = '';
+        bibleData[bIdx].chapters.forEach((_, ci) => {
+            const div = document.createElement('div'); div.className = 'chap-box'; div.innerText = ci + 1;
+            div.onclick = () => loadChapter(i, ci); grid.appendChild(div);
+        });
+        loadChapter(i, 0);
+    }
+
+    function loadChapter(bi, ci) {
+        bIdx = bi; cIdx = ci;
+        currentVerseIdx = 0; // 장이 바뀌면 읽던 위치를 0절(처음)로 초기화
+        const b = bibleData[bIdx];
+        document.getElementById('current-loc').innerText = `${b.full} ${cIdx + 1}장`;
+        let html = '';
+        b.chapters[cIdx].forEach((v, i) => {
+            // 특정 절을 터치하면 그 절부터 바로 읽기 시작할 수 있도록 수정
+            html += `<div class="v-line" id="v-${i}" onclick="jumpToVerse(${i})"><div class="v-num">${i+1}</div><div class="v-txt">${v}</div></div>`;
+        });
+        document.getElementById('render-target').innerHTML = html;
+        document.getElementById('viewer').scrollTop = 0;
+        if(isReading) stopTTS();
+    }
+
+    // 소비자가 원하는 절을 직접 터치했을 때 해당 위치부터 읽어주는 보조 함수
+    function jumpToVerse(idx) {
+        currentVerseIdx = idx;
+        if(isReading) {
+            synth.cancel();
+            startReading();
+        } else {
+            // 정지 상태였다면 하이라이트만 이동해주거나 바로 재생을 원할 시 아래 주석 해제 가능
+            document.querySelectorAll('.v-line').forEach(el => el.classList.remove('reading-now'));
+            const currentVerse = document.getElementById(`v-${idx}`);
+            if (currentVerse) currentVerse.classList.add('reading-now');
+        }
+    }
+
+    function moveChapter(step) {
+        let nC = cIdx + step;
+        if (nC < 0) { if (bIdx > 0) { bIdx--; loadBook(bIdx); loadChapter(bIdx, bibleData[bIdx].chapters.length - 1); } }
+        else if (nC >= bibleData[bIdx].chapters.length) { if (bIdx < bibleData.length - 1) { bIdx++; loadBook(bIdx); loadChapter(bIdx, 0); } }
+        else loadChapter(bIdx, nC);
+    }
+
+    function autoCheckAndMove(step) { localStorage.setItem(`read_${bIdx}_${cIdx}`, 'true'); moveChapter(step); }
+
+    function toggleTTS() { isReading ? pauseTTS() : startReading(); }
+
+    async function startReading() {
+        synth.cancel(); 
+        isReading = true;
+        document.getElementById('tts-btn').innerHTML = `<i class="fa-solid fa-stop"></i>`;
+        
+        const verses = bibleData[bIdx].chapters[cIdx];
+        
+        // [핵심 변경] i = 0 이 아니라 i = currentVerseIdx 부터 반복을 이어갑니다.
+        for (let i = currentVerseIdx; i < verses.length; i++) {
+            if (!isReading) break;
+            
+            currentVerseIdx = i; // 현재 읽고 있는 인덱스를 전역 변수에 지속 업데이트
+
+            document.querySelectorAll('.v-line').forEach(el => el.classList.remove('reading-now'));
+            const currentVerse = document.getElementById(`v-${i}`);
+            if (currentVerse) {
+                currentVerse.classList.add('reading-now');
+                currentVerse.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            await new Promise((resolve) => {
+                const utter = new SpeechSynthesisUtterance(verses[i]);
+                
+                // 모바일 크롬 및 인앱 브라우저 음성 로딩 안정화 보정
+                const voices = synth.getVoices();
+                const pref = voices.find(v => v.lang.startsWith('ko') && v.name.includes('Google')) || voices.find(v => v.lang.startsWith('ko'));
+                if (pref) utter.voice = pref;
+                
+                utter.lang = 'ko-KR';
+                utter.rate = 0.95;
+
+                utter.onend = () => {
+                    // 정상 종료 시 다음 절로 인덱스 준비
+                    if (isReading) currentVerseIdx = i + 1;
+                    resolve();
+                };
+                utter.onerror = (e) => { 
+                    console.error(e); 
+                    if (isReading) currentVerseIdx = i + 1;
+                    resolve(); 
+                };
+                
+                synth.speak(utter);
+
+                // 모바일 크롬 백그라운드 프로세스 차단 방지 (지속적 강제 재생 활성화)
+                const keepAlive = setInterval(() => {
+                    if (!synth.speaking || !isReading) { 
+                        clearInterval(keepAlive); 
+                    } else { 
+                        synth.resume(); 
+                    }
+                }, 500);
+            });
+        }
+        
+        // 장의 마지막 절까지 모두 완독했다면 다음 장 준비를 위해 인덱스 리셋
+        if (isReading && currentVerseIdx >= verses.length) {
+            currentVerseIdx = 0;
+            stopTTS();
+            autoCheckAndMove(1); // 자동 다음 장 이동 원할 시 사용
+        }
+    }
+
+    // 일시 정지용 함수 (현재 읽던 위치 유지)
+    function pauseTTS() {
+        isReading = false;
+        synth.cancel();
+        document.getElementById('tts-btn').innerHTML = `<i class="fa-solid fa-play"></i>`;
+    }
+
+    // 완전 정지 또는 리셋용 함수
+    function stopTTS() {
+        isReading = false;
+        currentVerseIdx = 0;
+        synth.cancel();
+        document.getElementById('tts-btn').innerHTML = `<i class="fa-solid fa-play"></i>`;
+        document.querySelectorAll('.v-line').forEach(el => el.classList.remove('reading-now'));
+    }
+
+    init();
+</script>
+</body>
+</html>
